@@ -1,0 +1,21 @@
+# Dossiers natifs générés à chaque build (flutter create + tool/configure_platforms.py)
+/android/
+/ios/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+pubspec.lock
+*.iml
+.idea/
+.vscode/
+
+# Secrets : ne jamais versionner la clé de signature
+*.jks
+*.keystore
+key.properties

@@ -1,0 +1,79 @@
+# Radar à viande : builds Codemagic Android + iOS.
+# Les dossiers android/ et ios/ ne sont pas versionnés : ils sont générés à chaque build
+# par `flutter create`, puis configurés par tool/configure_platforms.py.
+#
+# À créer une fois dans l'interface Codemagic (voir CODEMAGIC.md) :
+#  - Android : keystore de référence "radar_keystore" (Team settings > Code signing identities)
+#  - iOS     : clé API App Store Connect nommée "radar_asc" (Team settings > Integrations)
+#              + certificat de distribution et profil pour fr.rosati.radarAViande
+
+workflows:
+  android:
+    name: Radar à viande Android (APK)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      android_signing:
+        - radar_keystore
+    scripts:
+      - name: Générer les dossiers natifs
+        script: flutter create --org fr.rosati --project-name radar_a_viande --platforms android,ios .
+      - name: Configurer Android / iOS
+        script: python3 tool/configure_platforms.py
+      - name: Dépendances
+        script: flutter pub get
+      - name: Build APK
+        script: |
+          flutter build apk --release \
+            --build-name=1.0.$PROJECT_BUILD_NUMBER \
+            --build-number=$PROJECT_BUILD_NUMBER
+    artifacts:
+      - build/**/outputs/**/*.apk
+    # Décommenter pour recevoir l'APK par mail :
+    # publishing:
+    #   email:
+    #     recipients:
+    #       - ton.adresse@exemple.fr
+    #     notify:
+    #       success: true
+    #       failure: true
+
+  ios:
+    name: Radar à viande iOS (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: radar_asc
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: fr.rosati.radarAViande
+    scripts:
+      - name: Générer les dossiers natifs
+        script: flutter create --org fr.rosati --project-name radar_a_viande --platforms android,ios .
+      - name: Dépendances
+        script: flutter pub get
+      - name: Configurer Android / iOS
+        # après pub get : le Podfile est créé à ce moment-là
+        script: python3 tool/configure_platforms.py
+      - name: Pods
+        script: find . -name "Podfile" -execdir pod install \;
+      - name: Profils de signature dans le projet Xcode
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          flutter build ipa --release \
+            --build-name=1.0.$PROJECT_BUILD_NUMBER \
+            --build-number=$PROJECT_BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
