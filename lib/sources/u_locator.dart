@@ -87,7 +87,7 @@ class ULocator {
     final words = _ascii(city).toLowerCase().split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return const [];
     final variants = <String>{words.join()};
-    const cut = {'sur', 'en', 'de', 'des', 'du', 'la', 'le', 'les', 'lez', 'les', 'sous'};
+    const cut = {'sur', 'en', 'de', 'des', 'du', 'la', 'le', 'les', 'lez', 'sous'};
     for (var i = 1; i < words.length; i++) {
       if (cut.contains(words[i])) {
         variants.add(words.sublist(0, i).join());
