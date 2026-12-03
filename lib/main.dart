@@ -94,7 +94,7 @@ class _HomePageState extends State<HomePage> {
       busy = true;
       status = 'Recherche…';
     });
-    final pos = s!.openPrices ? await _position() : null;
+    final pos = s!.needsPosition ? await _position() : null;
     final r = await runAllSources(s!, pos);
     final n = r.promos.where(s!.matches).length;
     setState(() {
@@ -108,7 +108,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _toggleAuto(bool v) async {
     setState(() => s!.enabled = v);
     if (v) {
-      if (s!.openPrices) await _position(); // mémorise une position pour la tâche de fond
+      if (s!.needsPosition) await _position(); // mémorise une position pour la tâche de fond
       await Scheduler.schedule(s!.intervalHours);
     } else {
       await Scheduler.cancel();
@@ -138,17 +138,32 @@ class _HomePageState extends State<HomePage> {
             value: st.systemeU,
             onChanged: (v) => setState(() => st.systemeU = v),
           ),
-          if (st.systemeU)
+          if (st.systemeU) ...[
+            SwitchListTile(
+              title: const Text('Trouver les U autour de moi'),
+              subtitle: Text(
+                st.uAuto
+                    ? (st.uAutoCache.isEmpty
+                        ? 'Dans le rayon de ${st.radiusKm} km, détection à la prochaine vérification'
+                        : st.uAutoCache
+                            .map((u) => '${u.name} (${u.distanceKm.toStringAsFixed(1).replaceAll('.', ',')} km)')
+                            .join('\n'))
+                    : 'Désactivé : seulement les magasins ajoutés à la main',
+              ),
+              value: st.uAuto,
+              onChanged: (v) => setState(() => st.uAuto = v),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 controller: uStoresCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Magasins U (fin de l\'URL coursesu.com, séparés par des virgules)',
+                  labelText: 'Magasins U en plus (optionnel, fin de l\'URL coursesu.com)',
                 ),
                 onChanged: (v) => st.uStores = v.split(',').map((e) => e.trim()).toList(),
               ),
             ),
+          ],
           SwitchListTile(
             title: const Text('Open Prices'),
             subtitle: const Text('Prix relevés par la communauté, autour de toi (GPS)'),
@@ -170,9 +185,10 @@ class _HomePageState extends State<HomePage> {
           _slider('Vérifier toutes les ${st.intervalHours} h', st.intervalHours.toDouble(), 1, 24,
               (v) => st.intervalHours = v.round(),
               onEnd: (_) => st.enabled ? Scheduler.schedule(st.intervalHours) : null),
-          if (st.openPrices) ...[
-            _slider('Rayon Open Prices : ${st.radiusKm} km', st.radiusKm.toDouble(), 1, 30,
+          if (st.needsPosition)
+            _slider('Rayon de recherche : ${st.radiusKm} km', st.radiusKm.toDouble(), 1, 30,
                 (v) => st.radiusKm = v.round()),
+          if (st.openPrices) ...[
             _slider('Open Prices : relevés depuis ${st.maxAgeDays} jours max', st.maxAgeDays.toDouble(), 1, 30,
                 (v) => st.maxAgeDays = v.round()),
           ],

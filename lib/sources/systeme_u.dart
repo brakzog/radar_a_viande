@@ -4,6 +4,7 @@ import '../models.dart';
 import '../settings.dart';
 import '../web_client.dart';
 import 'source.dart';
+import 'u_locator.dart';
 
 /// Système U (coursesu.com). Pas d'API publique : on lit la page de recherche HTML.
 /// Chaque produit est un <li class="grid-tile" data-tc-product-tile="{json échappé}">
@@ -26,11 +27,30 @@ class SystemeUSource implements PromoSource {
 
   @override
   Future<List<Promo>> search(WebClient web, AppSettings settings, LatLon? position) async {
-    final out = <String, Promo>{};
+    // Magasins : détectés autour de la position (si activé) + ceux ajoutés à la main
+    final names = <String, String>{};
+    if (settings.uAuto && position != null) {
+      for (final s in await autoStores(web, settings, position)) {
+        names[s.slug] = '${s.name} · ${s.distanceKm.toStringAsFixed(1).replaceAll('.', ',')} km';
+      }
+    }
     for (final slug in settings.uStores) {
-      await web.get('$_base/$slug', accept: 'text/html'); // fixe le magasin en session
-      final html = await web.get('$_base/recherche?q=cote+de+boeuf&sz=48', accept: 'text/html');
-      final shop = _shopName(slug);
+      names.putIfAbsent(slug, () => _shopName(slug));
+    }
+    if (names.isEmpty) throw StateError('aucun magasin U (position inconnue et liste vide)');
+
+    final out = <String, Promo>{};
+    final failures = <String>[];
+    for (final slug in names.keys) {
+      String html;
+      try {
+        await web.get('$_base/$slug', accept: 'text/html'); // fixe le magasin en session
+        html = await web.get('$_base/recherche?q=cote+de+boeuf&sz=48', accept: 'text/html');
+      } catch (e) {
+        failures.add('$slug : $e');
+        continue;
+      }
+      final shop = names[slug]!;
       final matches = _tile.allMatches(html).toList();
       for (var i = 0; i < matches.length; i++) {
         final m = matches[i];
@@ -68,7 +88,26 @@ class SystemeUSource implements PromoSource {
         );
       }
     }
+    // Tous les magasins en erreur : on remonte l'erreur pour l'afficher
+    if (failures.length == names.length) throw StateError(failures.join(' | '));
     return out.values.toList();
+  }
+
+  /// Magasins U détectés autour de la position, gardés en cache 7 jours tant que
+  /// la position (à ~1 km près) et le rayon ne changent pas.
+  static Future<List<UStore>> autoStores(WebClient web, AppSettings settings, LatLon pos) async {
+    final key = '${pos.lat.toStringAsFixed(2)},${pos.lon.toStringAsFixed(2)},${settings.radiusKm}';
+    final cached = settings.uAutoCache;
+    final fresh = settings.uAutoCacheKey == key &&
+        DateTime.now().difference(settings.uAutoCacheAt).inDays < 7;
+    if (fresh && cached.isNotEmpty) return cached;
+    try {
+      final found = await ULocator().find(web, pos, settings.radiusKm);
+      await settings.saveUAutoCache(key, found);
+      return found;
+    } catch (_) {
+      return cached; // OpenStreetMap indisponible : dernier résultat connu
+    }
   }
 
   static String _shopName(String slug) => slug

@@ -42,9 +42,9 @@ Signing & Capabilities (un compte Apple gratuit suffit, l'appli expire alors au 
 | Leclerc, Intermarché, Carrefour | protections anti-robot (DataDome, Cloudflare) | non intégrées |
 | Auchan | recherche inexploitable hors navigateur | non intégrée |
 
-Magasins U près de Saint-Aygulf : `drive-superu-saintraphael`, `drive-hyperu-lesarcs`, `drive-superu-fayence`.
-Le 02/12/2026, seul Hyper U Les Arcs vendait la côte de bœuf en ligne (~800 g, 23,12 €, 28,90 €/kg).
-Autre magasin U : ouvrir sa page drive sur coursesu.com et copier la fin de l'URL.
+Magasins U : détectés automatiquement dans le rayon (OpenStreetMap pour la liste des Super U / Hyper U / U Express,
+puis vérification que la page drive coursesu.com existe ; résultat gardé 7 jours). Un magasin manquant peut être
+ajouté à la main (fin de l'URL de sa page drive, ex. `drive-hyperu-lesarcs`).
 
 ## Tâche de fond
 - Android : WorkManager, à l'intervalle choisi (6 h par défaut).

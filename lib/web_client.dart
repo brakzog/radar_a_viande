@@ -14,7 +14,17 @@ class WebClient {
   final HttpClient _client = HttpClient();
   final Map<String, Map<String, String>> _jar = {};
 
+  /// GET qui lève une erreur si le statut final n'est pas 2xx.
   Future<String> get(String url, {String accept = '*/*'}) async {
+    final r = await fetch(url, accept: accept);
+    if (r.status < 200 || r.status >= 300) {
+      throw HttpException('HTTP ${r.status} sur ${r.finalUri.host}', uri: r.finalUri);
+    }
+    return r.body;
+  }
+
+  /// GET qui ne lève pas d'erreur sur un statut HTTP : renvoie statut, URL finale et contenu.
+  Future<WebResponse> fetch(String url, {String accept = '*/*'}) async {
     var uri = Uri.parse(url);
     for (var hop = 0; hop < 6; hop++) {
       final req = await _client.getUrl(uri);
@@ -44,13 +54,17 @@ class WebClient {
         continue;
       }
       final body = await res.transform(const Utf8Decoder(allowMalformed: true)).join();
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        throw HttpException('HTTP ${res.statusCode} sur ${uri.host}', uri: uri);
-      }
-      return body;
+      return WebResponse(res.statusCode, uri, body);
     }
     throw HttpException('Trop de redirections', uri: uri);
   }
 
   void close() => _client.close(force: true);
+}
+
+class WebResponse {
+  const WebResponse(this.status, this.finalUri, this.body);
+  final int status;
+  final Uri finalUri;
+  final String body;
 }

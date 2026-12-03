@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
@@ -5,6 +7,7 @@ import 'sources/lidl.dart';
 import 'sources/open_prices.dart';
 import 'sources/source.dart';
 import 'sources/systeme_u.dart';
+import 'sources/u_locator.dart';
 
 /// Réglages + mémoire des promos déjà notifiées.
 class AppSettings {
@@ -30,9 +33,33 @@ class AppSettings {
   bool get openPrices => _p.getBool('src_op') ?? true;
   set openPrices(bool v) => _p.setBool('src_op', v);
 
-  /// Slugs coursesu.com, ex. "drive-hyperu-lesarcs".
+  /// Détecter automatiquement les magasins U dans le rayon.
+  bool get uAuto => _p.getBool('u_auto') ?? true;
+  set uAuto(bool v) => _p.setBool('u_auto', v);
+
+  /// Dernière détection automatique (cache 7 jours).
+  List<UStore> get uAutoCache {
+    final raw = _p.getString('u_auto_cache');
+    if (raw == null) return const [];
+    try {
+      return (jsonDecode(raw) as List).map((e) => UStore.fromJson(e as Map<String, dynamic>)).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  String? get uAutoCacheKey => _p.getString('u_auto_key');
+  DateTime get uAutoCacheAt => DateTime.fromMillisecondsSinceEpoch(_p.getInt('u_auto_at') ?? 0);
+
+  Future<void> saveUAutoCache(String key, List<UStore> stores) async {
+    await _p.setString('u_auto_cache', jsonEncode(stores.map((s) => s.toJson()).toList()));
+    await _p.setString('u_auto_key', key);
+    await _p.setInt('u_auto_at', DateTime.now().millisecondsSinceEpoch);
+  }
+
+  /// Magasins U ajoutés à la main (slugs coursesu.com, ex. "drive-hyperu-lesarcs").
   List<String> get uStores =>
-      (_p.getString('u_stores') ?? 'drive-hyperu-lesarcs,drive-superu-saintraphael')
+      (_p.getString('u_stores') ?? '')
           .split(',')
           .map((s) => s.trim())
           .where((s) => s.isNotEmpty)
@@ -66,6 +93,9 @@ class AppSettings {
     await _p.setDouble('pos_lat', p.lat);
     await _p.setDouble('pos_lon', p.lon);
   }
+
+  /// La position sert à Open Prices et à la détection des magasins U.
+  bool get needsPosition => openPrices || (systemeU && uAuto);
 
   List<PromoSource> sources() => [
         if (lidl) LidlSource(),
